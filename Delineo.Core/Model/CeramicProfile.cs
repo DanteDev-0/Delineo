@@ -4,9 +4,10 @@
     {
         public required IReadOnlyList<Point2D> OuterHalfCurve { get; init; } // dis eksen
         public required IReadOnlyList<Point2D> InnerHalfCurve { get; init; } // ic eksen
-        public double? NeckY { get; set; }
-        public required string InventoryCode { get; set; }
-        CalculatedArtifactMeasures Measures { get; set; } = new();
+        public double? NeckY { get; init; }
+        public required string InventoryCode { get; init; }
+        public bool IsInnerWallEstimated { get; init; } = false;
+        public CalculatedArtifactMeasures Measures { get; init; } = new();
 
     }
 }

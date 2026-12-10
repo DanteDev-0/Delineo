@@ -68,7 +68,7 @@ namespace Delineo.Infrastructure.Migrations
                         {
                             b1.IsRequired();
 
-                            b1.Property<double>("BellyThicknessMm")
+                            b1.Property<double?>("BellyThicknessMm")
                                 .HasColumnType("float");
 
                             b1.Property<double?>("InnerHeightMm")
