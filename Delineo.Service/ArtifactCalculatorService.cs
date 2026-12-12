@@ -1,5 +1,4 @@
-﻿
-using Delineo.Core.Interface;
+﻿using Delineo.Core.Interface;
 using Delineo.Core.Model;
 
 namespace Delineo.Service
@@ -48,15 +47,39 @@ namespace Delineo.Service
 
             var innerPoints = new List<Point2D>();
 
-            foreach (var outerPoint in outerCurve)
+            for (var i = 0; i < outerCurve.Count; i++)
             {
-                if (outerPoint.Y > manual.InnerHeightMm)
+                if (outerCurve[i].Y > manual.InnerHeightMm)
+                {
+                    if (i > 0)
+                    {
+                        var prev = outerCurve[i - 1]; //mevuct noktadan bir onceki
+                        var current = outerCurve[i]; // mevcut nokta
+
+                        if (prev.Y < manual.InnerHeightMm) // mevcut yukseklik onceki noktadan kucuk ise
+                        {
+                            var t = (manual.InnerHeightMm - prev.Y) / (current.Y - prev.Y); // prev ile mevcut nokta arasinda x eksenine paralel ilerleme bulunur
+                            var exactOuterX = prev.X + (current.X - prev.X) * t; // dis cizginin kirilma baslangici
+                            var exactInnerX = Math.Max(0, exactOuterX - bellyThickness); // ic cizginin x ekseninde paralel olarak kirilmaya basladigi nokta
+
+                            innerPoints.Add(new Point2D(exactInnerX, manual.InnerHeightMm));
+                        }
+                    }
                     break;
+                }
+                var ratio = outerCurve[i].Y / manual.InnerHeightMm; // kalinlasma orani 
+                var currentThickness = bellyThickness - manual.RimThicknessMm; 
 
-                var innerPointX = outerPoint.X - bellyThickness; // oteleme
+                currentThickness *= ratio;
+                currentThickness += manual.RimThicknessMm;
 
-                innerPoints.Add(new Point2D(innerPointX, outerPoint.Y));
+                var innerPointX = Math.Max(0,outerCurve[i].X-currentThickness);
+                innerPoints.Add(new Point2D(innerPointX, outerCurve[i].Y));
+
             }
+
+            if (innerPoints.Count > 0 && innerPoints.Last().X > 0)
+                innerPoints.Add(new Point2D(0, innerPoints.Last().Y));
 
             return new CeramicProfile
             {
@@ -66,7 +89,6 @@ namespace Delineo.Service
                 Measures = measures,
                 IsInnerWallEstimated = isEstimated,
             };
-
         }
     }
 }

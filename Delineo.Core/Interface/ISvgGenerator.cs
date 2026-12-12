@@ -4,6 +4,6 @@ namespace Delineo.Core.Interface
 {
     public interface ISvgGenerator
     {
-        string GenerateSvg(CeramicProfile profile);
+        string DrawSvg(CeramicProfile profile);
     }
 }
