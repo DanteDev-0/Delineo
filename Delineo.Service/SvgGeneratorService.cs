@@ -1,6 +1,5 @@
 ﻿using Delineo.Core.Interface;
 using Delineo.Core.Model;
-using System.IO;
 using System.Text;
 
 namespace Delineo.Service

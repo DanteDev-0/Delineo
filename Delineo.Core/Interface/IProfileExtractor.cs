@@ -4,6 +4,6 @@ namespace Delineo.Core.Interface
 {
     public interface IProfileExtractor
     {
-        IReadOnlyList<Point2D> ExtractCeramicProfilePoints(byte[] imageBytes, double markerSizeMm);
+        IReadOnlyList<Point2D> ExtractCeramicProfilePoints(byte[] imageBytes);
     }
 }
