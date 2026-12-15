@@ -1,4 +1,5 @@
-﻿using Delineo.Api.ApiRequestModel;
+﻿using AutoMapper;
+using Delineo.Api.ApiRequestModel;
 using Delineo.Core.Dto;
 using Delineo.Core.Interface;
 using Microsoft.AspNetCore.Http;
@@ -11,17 +12,18 @@ namespace Delineo.Api.Controllers
     public class ArtifactController(IServiceManager serviceManager) : ControllerBase
     {
         private readonly IServiceManager _serviceManager = serviceManager;
-
+        
         [HttpPost]
+        [RequestSizeLimit(22 * 1024 * 1024)]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> CreateArtifact([FromForm] CreateArtifactRequest request, CancellationToken cancellationToken)
         {
             if (request.Photo is null || request.Photo.Length == 0)
-                return BadRequest("gecersiz foto");
+                return BadRequest("Gecersiz veya 20 MB sınırını asan foto");
 
             using var memoryStream = new MemoryStream();
             await request.Photo.CopyToAsync(memoryStream, cancellationToken);
-
+            
             var createDto = new CreateArtifactDto
             {
                 InventoryCode = request.InventoryCode,

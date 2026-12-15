@@ -3,6 +3,7 @@ using Delineo.Core.Interface;
 using Delineo.Infrastructure;
 using Delineo.Infrastructure.Repository;
 using Delineo.Service;
+using Delineo.Service.Mapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delineo.Api.Extensions
@@ -25,6 +26,7 @@ namespace Delineo.Api.Extensions
             services.AddSingleton<ISvgGenerator, SvgGeneratorService>();
             services.AddScoped<IServiceManager, ServiceManager>();
             services.AddSingleton<IFileStorageService, LocalFileService>();
+            services.AddAutoMapper(typeof(ArtifactProfile).Assembly);
         }
     }
 }

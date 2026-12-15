@@ -14,5 +14,7 @@ namespace Delineo.Api.ApiRequestModel
         public double InnerHeightMm { get; set; }
         [Required]
         public IFormFile Photo { get; set; } = null!;
+
+        public bool IsFlatBase { get; set; } = true;
     }
 }
