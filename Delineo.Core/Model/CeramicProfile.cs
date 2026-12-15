@@ -7,7 +7,8 @@
         public double? NeckY { get; init; } // en dar nokta
         public required string InventoryCode { get; init; }
         public bool IsInnerWallEstimated { get; init; } = false;
-        public CalculatedArtifactMeasures Measures { get; init; } = new();
+        public required CeramicMetrics CalculatedMeasures { get; init; }
+        public required ManualArtifactMeasures ManualMeasures { get; init; }
 
     }
 }

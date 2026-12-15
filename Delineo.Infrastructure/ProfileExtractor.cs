@@ -44,10 +44,10 @@ namespace Delineo.Infrastructure
 
             Point2f[] srcPts = // ArUco kareleri asil yerleri
             {
-                arUcoDictionary[0][0], // ID 0'ın sol-üst köşesi
-                arUcoDictionary[1][1], // ID 1'in sağ-üst köşesi
-                arUcoDictionary[2][2], // ID 2'nin sağ-alt köşesi
-                arUcoDictionary[3][3]  // ID 3'ün sol-alt köşesi
+                arUcoDictionary[0][0], // ID 0 ın sol-üst köşesi
+                arUcoDictionary[1][1], // ID 1 in sağ-üst köşesi
+                arUcoDictionary[2][2], // ID 2 nin sağ-alt köşesi
+                arUcoDictionary[3][3]  // ID 3 ün sol-alt köşesi
             };
 
             Point2f[] dstPts = // ArUco kareleri olmasi gereken yerler
@@ -84,7 +84,7 @@ namespace Delineo.Infrastructure
             
             //seramigin seklini cikartma
             Cv2.FindContours(cleanMask, out Point[][] contours, out _, RetrievalModes.External, ContourApproximationModes.ApproxNone);
-            Cv2.ImWrite(Path.Combine(desktop, "3_debug_mask.png"), cleanMask); // kendi maske değişkeninin adı farklıysa onu yaz
+            Cv2.ImWrite(Path.Combine(desktop, "3_debug_mask.png"), cleanMask); 
             
             if (contours.Length == 0)
                 throw new Exception("kontor bulanamadi");
