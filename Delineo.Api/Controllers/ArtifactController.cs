@@ -1,0 +1,51 @@
+﻿using Delineo.Api.ApiRequestModel;
+using Delineo.Core.Dto;
+using Delineo.Core.Interface;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Delineo.Api.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ArtifactController(IServiceManager serviceManager) : ControllerBase
+    {
+        private readonly IServiceManager _serviceManager = serviceManager;
+
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> CreateArtifact([FromForm] CreateArtifactRequest request, CancellationToken cancellationToken)
+        {
+            if (request.Photo is null || request.Photo.Length == 0)
+                return BadRequest("gecersiz foto");
+
+            using var memoryStream = new MemoryStream();
+            await request.Photo.CopyToAsync(memoryStream, cancellationToken);
+
+            var createDto = new CreateArtifactDto
+            {
+                InventoryCode = request.InventoryCode,
+                RimThicknessMm = request.RimThicknessMm,
+                BellyThicknessMm = request.BellyThicknessMm,
+                NeckThicknessMm = request.NeckThicknessMm,
+                InnerHeightMm = request.InnerHeightMm,
+                PhotoBytes = memoryStream.ToArray(),
+                FileName = request.Photo.FileName
+            };
+
+            var result = await _serviceManager.ArtifactService.CreateArtifactAsync(createDto, cancellationToken);
+            return CreatedAtAction(nameof(GetArtifactById), new { id = result.Id }, result);
+        }
+
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetArtifactById(int id, CancellationToken cancellationToken)
+        {
+            var artifact = await _serviceManager.ArtifactService.GetArtifactByIdAsync(id, cancellationToken);
+            if (artifact is null)
+                return NotFound();
+
+            return Ok(artifact);
+        }
+
+    }
+}

@@ -24,6 +24,7 @@ namespace Delineo.Api.Extensions
             services.AddSingleton<IArtifactCalculatorService, ArtifactCalculatorService>();
             services.AddSingleton<ISvgGenerator, SvgGeneratorService>();
             services.AddScoped<IServiceManager, ServiceManager>();
+            services.AddSingleton<IFileStorageService, LocalFileService>();
         }
     }
 }
