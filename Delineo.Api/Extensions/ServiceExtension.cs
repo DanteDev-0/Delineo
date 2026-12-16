@@ -29,6 +29,7 @@ namespace Delineo.Api.Extensions
             services.AddSingleton<IFileStorageService, LocalFileService>();
             services.AddAutoMapper(typeof(ArtifactProfile).Assembly);
             services.AddScoped<IArtifactService, ArtifactService>();
+            services.AddSingleton<IFrameValidator, FrameValidator>();
         }
 
         public static void ConfigureCors(this IServiceCollection services)

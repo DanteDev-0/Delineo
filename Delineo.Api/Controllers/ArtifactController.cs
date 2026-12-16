@@ -63,5 +63,19 @@ namespace Delineo.Api.Controllers
             return Ok(artifactList);
         }
 
+        [HttpPost("validate-frame")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> ValidateFrame(IFormFile photo, CancellationToken cancellationToken)
+        {
+            if (photo is null || photo.Length == 0)
+                return Ok(new FrameValidationResultDto { IsValid = false, Message = "Görüntü alınamadı" });
+
+            using var ms = new MemoryStream();
+            await photo.CopyToAsync(ms, cancellationToken);
+
+            var result = await _serviceManager.ArtifactService.ValidateFrameAsync(ms.ToArray(), cancellationToken);
+            return Ok(result);
+        }
+
     }
 }
