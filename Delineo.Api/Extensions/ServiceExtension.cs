@@ -10,6 +10,7 @@ namespace Delineo.Api.Extensions
 {
     public static class ServiceExtension
     {
+        public const string CorsPolicyName = "DelineoCorsPolicy";
         public static void ConfigureSqlContext(this IServiceCollection services, IConfiguration configuration) =>
             services.AddDbContext<RepositoryContext>(options =>
                 options.UseSqlServer(configuration.GetConnectionString("sqlConnection")));
@@ -27,6 +28,21 @@ namespace Delineo.Api.Extensions
             services.AddScoped<IServiceManager, ServiceManager>();
             services.AddSingleton<IFileStorageService, LocalFileService>();
             services.AddAutoMapper(typeof(ArtifactProfile).Assembly);
+            services.AddScoped<IArtifactService, ArtifactService>();
+        }
+
+        public static void ConfigureCors(this IServiceCollection services)
+        {
+            services.AddCors(options =>
+            {
+                options.AddPolicy(CorsPolicyName, builder =>
+                {
+                    builder
+                        .AllowAnyOrigin()
+                        .AllowAnyMethod()
+                        .AllowAnyHeader();
+                });
+            });
         }
     }
 }

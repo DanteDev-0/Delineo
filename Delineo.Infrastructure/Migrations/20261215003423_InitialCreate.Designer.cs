@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Delineo.Infrastructure.Migrations
 {
     [DbContext(typeof(RepositoryContext))]
-    [Migration("20261210133944_bellyThickness")]
-    partial class bellyThickness
+    [Migration("20261215003423_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -74,10 +74,7 @@ namespace Delineo.Infrastructure.Migrations
                             b1.Property<double?>("BellyThicknessMm")
                                 .HasColumnType("float");
 
-                            b1.Property<double?>("InnerHeightMm")
-                                .HasColumnType("float");
-
-                            b1.Property<double>("MarkerSizeMm")
+                            b1.Property<double>("InnerHeightMm")
                                 .HasColumnType("float");
 
                             b1.Property<double?>("NeckThicknessMm")

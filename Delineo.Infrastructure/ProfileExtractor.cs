@@ -40,7 +40,7 @@ namespace Delineo.Infrastructure
                 arUcoDictionary[ids[i]] = corners[i];
 
             if (!(arUcoDictionary.ContainsKey(0) && arUcoDictionary.ContainsKey(1) && arUcoDictionary.ContainsKey(2) && arUcoDictionary.ContainsKey(3)))
-                throw new Exception();
+                throw new Exception("ArUco kareleri yok");
 
             Point2f[] srcPts = // ArUco kareleri asil yerleri
             {
@@ -84,7 +84,7 @@ namespace Delineo.Infrastructure
             
             //seramigin seklini cikartma
             Cv2.FindContours(cleanMask, out Point[][] contours, out _, RetrievalModes.External, ContourApproximationModes.ApproxNone);
-            Cv2.ImWrite(Path.Combine(desktop, "3_debug_mask.png"), cleanMask); 
+            //Cv2.ImWrite(Path.Combine(desktop, "3_debug_mask.png"), cleanMask); 
             
             if (contours.Length == 0)
                 throw new Exception("kontor bulanamadi");

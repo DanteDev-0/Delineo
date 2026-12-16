@@ -1,6 +1,4 @@
-﻿
-
-using Delineo.Core.Dto;
+﻿using Delineo.Core.Dto;
 
 namespace Delineo.Core.Interface
 {

@@ -71,10 +71,7 @@ namespace Delineo.Infrastructure.Migrations
                             b1.Property<double?>("BellyThicknessMm")
                                 .HasColumnType("float");
 
-                            b1.Property<double?>("InnerHeightMm")
-                                .HasColumnType("float");
-
-                            b1.Property<double>("MarkerSizeMm")
+                            b1.Property<double>("InnerHeightMm")
                                 .HasColumnType("float");
 
                             b1.Property<double?>("NeckThicknessMm")

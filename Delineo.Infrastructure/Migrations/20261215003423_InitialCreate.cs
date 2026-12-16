@@ -25,9 +25,8 @@ namespace Delineo.Infrastructure.Migrations
                     CalculatedMeasures_MaxBellyDiameterMm = table.Column<double>(type: "float", nullable: false),
                     CalculatedMeasures_OuterHeightMm = table.Column<double>(type: "float", nullable: false),
                     CalculatedMeasures_RimDiameterMm = table.Column<double>(type: "float", nullable: false),
-                    ManualMeasures_BellyThicknessMm = table.Column<double>(type: "float", nullable: false),
-                    ManualMeasures_InnerHeightMm = table.Column<double>(type: "float", nullable: true),
-                    ManualMeasures_MarkerSizeMm = table.Column<double>(type: "float", nullable: false),
+                    ManualMeasures_BellyThicknessMm = table.Column<double>(type: "float", nullable: true),
+                    ManualMeasures_InnerHeightMm = table.Column<double>(type: "float", nullable: false),
                     ManualMeasures_NeckThicknessMm = table.Column<double>(type: "float", nullable: true),
                     ManualMeasures_RimThicknessMm = table.Column<double>(type: "float", nullable: false)
                 },

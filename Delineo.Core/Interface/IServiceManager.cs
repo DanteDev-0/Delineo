@@ -2,8 +2,7 @@
 {
     public interface IServiceManager
     {
-        IProfileExtractor ProfileExtractor { get; }
-        IArtifactCalculatorService ArtifactCalculator { get; }
-        ISvgGenerator SvgGenerator { get; }
+        IArtifactService ArtifactService { get; }
+        
     }
 }

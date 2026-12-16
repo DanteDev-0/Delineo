@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
+
 namespace Delineo.Infrastructure.Repository
 {
     public abstract class RepositoryBase<T>(RepositoryContext context) : IRepositoryBase<T> where T : class

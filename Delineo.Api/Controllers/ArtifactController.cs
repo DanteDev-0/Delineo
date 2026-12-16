@@ -1,8 +1,6 @@
-﻿using AutoMapper;
-using Delineo.Api.ApiRequestModel;
+﻿using Delineo.Api.ApiRequestModel;
 using Delineo.Core.Dto;
 using Delineo.Core.Interface;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Delineo.Api.Controllers
@@ -47,6 +45,22 @@ namespace Delineo.Api.Controllers
                 return NotFound();
 
             return Ok(artifact);
+        }
+
+        [HttpGet("{id}/svg")]
+        public async Task<IActionResult> GetArtifactSvg(int id, CancellationToken cancellationToken)
+        {
+            var artifact = await _serviceManager.ArtifactService.GetArtifactByIdAsync(id, cancellationToken);
+            if (artifact is null) return NotFound();
+
+            return Content(artifact.SvgContent, "image/svg+xml");
+        }
+        
+        [HttpGet]
+        public async Task<IActionResult> GetAllArtifacts(CancellationToken cancellationToken)
+        {
+            var artifactList = await _serviceManager.ArtifactService.GetAllArtifactsAsync(cancellationToken);
+            return Ok(artifactList);
         }
 
     }
