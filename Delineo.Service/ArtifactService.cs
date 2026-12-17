@@ -6,7 +6,7 @@ using Delineo.Core.Model;
 namespace Delineo.Service
 {
     public class ArtifactService(IRepositoryManager manager,IArtifactCalculatorService calculatorService ,ISvgGenerator svgGenerator ,
-        IProfileExtractor profileExtractor ,IMapper mapper,IFileStorageService fileStorageService) : IArtifactService
+        IProfileExtractor profileExtractor ,IMapper mapper,IFileStorageService fileStorageService, IFrameValidator frameValidator) : IArtifactService
     {
         private readonly IRepositoryManager _manager = manager;
         private readonly IArtifactCalculatorService _calculatorService = calculatorService;
@@ -14,6 +14,7 @@ namespace Delineo.Service
         private readonly IProfileExtractor _profileExtractor = profileExtractor;
         private readonly IMapper _mapper = mapper;
         private readonly IFileStorageService _fileStorageService = fileStorageService;
+        private readonly IFrameValidator _frameValidator = frameValidator;
         public async Task<ArtifactDto> CreateArtifactAsync(CreateArtifactDto createArtifactDto, CancellationToken cancellationToken = default)
         {
             if (createArtifactDto.PhotoBytes is null || createArtifactDto.PhotoBytes.Length == 0)
@@ -22,7 +23,7 @@ namespace Delineo.Service
             
             var artifact = _mapper.Map<CeramicArtifact>(createArtifactDto);
 
-            var extractedProfile = _profileExtractor.ExtractCeramicProfilePoints(createArtifactDto.PhotoBytes);
+            var extractedProfile = _profileExtractor.ExtractCeramicProfilePoints(createArtifactDto.PhotoBytes ,createArtifactDto.FieldOfView);
             var ceramicProfile = _calculatorService.Calculate(extractedProfile, artifact.ManualMeasures, artifact.InventoryCode, createArtifactDto.IsFlatBase);
 
             var generatedSvg = _svgGenerator.DrawSvg(ceramicProfile);
@@ -90,5 +91,9 @@ namespace Delineo.Service
 
             return _mapper.Map<ArtifactDto>(entity);
         }
+
+        public async Task<FrameValidationResultDto> ValidateFrameAsync(byte[] imageBytes, CancellationToken cancellationToken) =>
+            await Task.Run(() => _frameValidator.ValidateFrame(imageBytes), cancellationToken);
+
     }
 }

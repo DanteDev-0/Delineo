@@ -8,105 +8,152 @@ namespace Delineo.Infrastructure
 {
     public class ProfileExtractor : IProfileExtractor
     {
-        public IReadOnlyList<Point2D> ExtractCeramicProfilePoints(byte[] imageBytes)
+        private readonly record struct SimpleCameraGeometry(double CenterXMm, double DistanceMm);
+
+        private const double PixelsPerMm = 5.0; // 1 mm = 5 px
+        private const double ArucoRealWidthMm = 180.0;  // 460 - 280
+        private const double ArucoRealHeightMm = 267.0; // 297 - 30
+
+        public IReadOnlyList<Point2D> ExtractCeramicProfilePoints(byte[] imageBytes, double? fieldOfViewDeg = null, double planeOffsetMm = 0.0)
         {
             if (imageBytes is null || imageBytes.Length == 0)
-                throw new ArgumentNullException();
-            
-            //gorseli dizi uzerinden okuma
-            using var src = Cv2.ImDecode(imageBytes, ImreadModes.Color);
+                throw new ArgumentNullException(nameof(imageBytes));
 
+            using var src = Cv2.ImDecode(imageBytes, ImreadModes.Color);
             if (src.Empty())
-                throw new ArgumentException();
-            
-            //gorsel renk degistirme
+                throw new ArgumentException("Görüntü çözülemedi.", nameof(imageBytes));
+
             using var gray = new Mat();
             Cv2.CvtColor(src, gray, ColorConversionCodes.BGR2GRAY);
 
-            const double pixelsPerMm = 5.0; // donusum parametresi (1mm = 5px)
+            // Ortak ArUco tespiti (ID 0, 1, 2, 3 zorunlu)
+            var board = ArucoMarkerDetector.DetectBoard(gray);
+            if (!board.HasAllRequiredMarkers)
+                throw new InvalidOperationException("ArUco kareleri (0,1,2,3) eksik.");
 
-            using var dictionary = CvAruco.GetPredefinedDictionary(PredefinedDictionaryType.Dict4X4_50); // kalibrasyon kagidi
-            var detectorParameters = new DetectorParameters(); 
-            using var detector = new ArucoDetector(dictionary, detectorParameters, new RefineParameters()); // ArUco tespiti
+            Point2f[] srcPts = board.OuterCorners;
 
-            detector.DetectMarkers(gray, out Point2f[][] corners, out int[] ids, out _); // ArUco toplama
+            Point2f[] dstPts =
+            [
+                new((float)(280 * PixelsPerMm), (float)(30 * PixelsPerMm)),  // (1400, 150)
+        new((float)(460 * PixelsPerMm), (float)(30 * PixelsPerMm)),  // (2300, 150)
+        new((float)(460 * PixelsPerMm), (float)(297 * PixelsPerMm)), // (2300, 1485)
+        new((float)(280 * PixelsPerMm), (float)(297 * PixelsPerMm))  // (1400, 1485)
+            ];
 
-            var arUcoDictionary = new Dictionary<int, Point2f[]>();
+            using var homography = Cv2.GetPerspectiveTransform(srcPts, dstPts);
 
-            if (ids is null)
-                throw new InvalidOperationException();
+            // Basit üçgen mesafesi + optik merkezin tuvaldeki X konumu
+            var cameraGeo = TryEstimateSimpleCameraGeometry(srcPts, homography, src.Width, src.Height, fieldOfViewDeg);
 
-            for (int i = 0; i < ids.Length; i++) // dictionary cevirme
-                arUcoDictionary[ids[i]] = corners[i];
+            using var warped = new Mat();
+            Cv2.WarpPerspective(
+                gray,
+                warped,
+                homography,
+                new Size(2400, 1650),
+                InterpolationFlags.Linear,
+                BorderTypes.Constant,
+                Scalar.White);
 
-            if (!(arUcoDictionary.ContainsKey(0) && arUcoDictionary.ContainsKey(1) && arUcoDictionary.ContainsKey(2) && arUcoDictionary.ContainsKey(3)))
-                throw new Exception("ArUco kareleri yok");
+            var roi = new Rect(0, 0, 1300, 1560);
+            using var ceramicRoi = new Mat(warped, roi);
 
-            Point2f[] srcPts = // ArUco kareleri asil yerleri
-            {
-                arUcoDictionary[0][0], // ID 0 ın sol-üst köşesi
-                arUcoDictionary[1][1], // ID 1 in sağ-üst köşesi
-                arUcoDictionary[2][2], // ID 2 nin sağ-alt köşesi
-                arUcoDictionary[3][3]  // ID 3 ün sol-alt köşesi
-            };
-
-            Point2f[] dstPts = // ArUco kareleri olmasi gereken yerler
-            {
-                new ((float)(280 * pixelsPerMm), (float)(30 * pixelsPerMm)),  // ID 0 hedefi (1400, 150)
-                new ((float)(460 * pixelsPerMm), (float)(30 * pixelsPerMm)),  // ID 1 hedefi (2300, 150)
-                new ((float)(460 * pixelsPerMm), (float)(297 * pixelsPerMm)), // ID 2 hedefi (2300, 1485)
-                new ((float)(280 * pixelsPerMm), (float)(297 * pixelsPerMm))  // ID 3 hedefi (1400, 1485)
-            };
-
-            using var homography = Cv2.GetPerspectiveTransform(srcPts, dstPts); // olusan tuval
-            
-            using var warped = new Mat(); 
-            Cv2.WarpPerspective(gray, warped, homography, new Size(2400, 1650), InterpolationFlags.Linear, BorderTypes.Constant, Scalar.White); // tuvale yayma
-
-            var roi = new Rect(0, 0, 1300, 1560); // seramigi bulma
-            using var ceramicRoi = new Mat(warped,roi);
-
+#if DEBUG
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
             Cv2.ImWrite(Path.Combine(desktop, "1_debug_warped.png"), warped);
             Cv2.ImWrite(Path.Combine(desktop, "2_debug_roi.png"), ceramicRoi);
+#endif
 
-            // bulaniklastirma
             using var blur = new Mat();
             Cv2.GaussianBlur(ceramicRoi, blur, new Size(5, 5), 0);
-            
-            // arkaplan ve seramigi istenilen renge cevirme
-            using var mask = new Mat();
-            Cv2.Threshold(blur,mask, 0, 255, ThresholdTypes.BinaryInv | ThresholdTypes.Otsu);
 
-            using var kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(15,15)); // temizleme
+            using var mask = new Mat();
+            Cv2.Threshold(blur, mask, 0, 255, ThresholdTypes.BinaryInv | ThresholdTypes.Otsu);
+
+            using var kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(15, 15));
             using var cleanMask = new Mat();
             Cv2.MorphologyEx(mask, cleanMask, MorphTypes.Open, kernel);
-            
-            //seramigin seklini cikartma
-            Cv2.FindContours(cleanMask, out Point[][] contours, out _, RetrievalModes.External, ContourApproximationModes.ApproxNone);
-            //Cv2.ImWrite(Path.Combine(desktop, "3_debug_mask.png"), cleanMask); 
-            
+
+            Cv2.FindContours(
+                cleanMask,
+                out Point[][] contours,
+                out _,
+                RetrievalModes.External,
+                ContourApproximationModes.ApproxNone);
+
             if (contours.Length == 0)
-                throw new Exception("kontor bulanamadi");
+                throw new InvalidOperationException("Seramik konturu bulunamadı.");
 
-            //siyah arkaplan ustunde kalan her BEYAZ ALANI getirme en buyuk en basa duser 
-            var largestContours = contours.OrderByDescending(c => Cv2.ContourArea(c)).First();                           
-                                                                                                                         
-            int minY = largestContours.Min(p => p.Y); // en yuksekteki piksel (agiz)
+            var largestContour = contours.OrderByDescending(c => Cv2.ContourArea(c)).First();
+            double minYMm = largestContour.Min(p => p.Y) / PixelsPerMm;
 
-            return largestContours
-                .GroupBy(p => p.Y)              // Aynı yatay satırdaki (sol ve sağ) kenar piksellerini grupla 
-                .OrderBy(g => g.Key)            // Satırları en üstten (ağız) en alta (taban) doğru sırala
-                .Select(g => new Point2D(
-                        ((g.Max(p => p.X) - g.Min(p => p.X)) / 2.0) / pixelsPerMm, 
-                        (g.Key - minY) / pixelsPerMm)).ToList();
+            var result = new List<Point2D>();
 
-            // |------------|
-            //  |----------|
-            //   |--------|
-            //    |------|
-            //     |----|
-            //      |--|
+            foreach (var row in largestContour.GroupBy(p => p.Y).OrderBy(g => g.Key))
+            {
+                double xLeftMm = row.Min(p => p.X) / PixelsPerMm;
+                double xRightMm = row.Max(p => p.X) / PixelsPerMm;
+                double yMm = row.Key / PixelsPerMm;
+
+                double radiusMm;
+                double heightFromRimMm;
+
+                if (cameraGeo is { } cam && cam.DistanceMm > planeOffsetMm + 50.0)
+                {
+                    double axisDistanceMm = cam.DistanceMm - planeOffsetMm;
+
+                    double alphaL = Math.Atan2(xLeftMm - cam.CenterXMm, cam.DistanceMm);
+                    double alphaR = Math.Atan2(xRightMm - cam.CenterXMm, cam.DistanceMm);
+
+                    radiusMm = (axisDistanceMm / Math.Cos((alphaL + alphaR) / 2.0))
+                               * Math.Sin((alphaR - alphaL) / 2.0);
+                    heightFromRimMm = (yMm - minYMm) * (axisDistanceMm / cam.DistanceMm);
+                }
+                else
+                {
+                    radiusMm = (xRightMm - xLeftMm) / 2.0;
+                    heightFromRimMm = yMm - minYMm;
+                }
+
+                result.Add(new Point2D(Math.Max(0.0, radiusMm), heightFromRimMm));
+            }
+
+            return result;
         }
+
+        private static SimpleCameraGeometry? TryEstimateSimpleCameraGeometry(Point2f[] srcPts, Mat homography, int imageWidth, int imageHeight, double? fieldOfViewDeg)
+        {
+            if (!fieldOfViewDeg.HasValue || fieldOfViewDeg.Value <= 15.0 || fieldOfViewDeg.Value >= 150.0)
+                return null;
+
+            double arucoWidthPx = (Distance(srcPts[0], srcPts[1]) + Distance(srcPts[3], srcPts[2])) / 2.0;
+            double arucoHeightPx = (Distance(srcPts[0], srcPts[3]) + Distance(srcPts[1], srcPts[2])) / 2.0;
+            if (arucoWidthPx < 10.0 || arucoHeightPx < 10.0)
+                return null;
+
+            
+            double longSidePx = Math.Max(imageWidth, imageHeight);
+            double focalLengthPx = longSidePx / (2.0 * Math.Tan((fieldOfViewDeg.Value * Math.PI / 180.0) / 2.0));
+
+            double distFromWidth = (focalLengthPx * ArucoRealWidthMm) / arucoWidthPx;
+            double distFromHeight = (focalLengthPx * ArucoRealHeightMm) / arucoHeightPx;
+            double distanceMm = (distFromWidth + distFromHeight) / 2.0;
+
+            if (double.IsNaN(distanceMm) || distanceMm < 100.0 || distanceMm > 4000.0)
+                return null;
+
+            
+            Point2f[] warpedCenter = Cv2.PerspectiveTransform(
+                [new Point2f(imageWidth / 2f, imageHeight / 2f)],
+                homography);
+
+            double centerXMm = warpedCenter[0].X / PixelsPerMm;
+            return new SimpleCameraGeometry(centerXMm, distanceMm);
+        }
+
+        private static double Distance(Point2f a, Point2f b) =>
+            Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
     }
 }
+

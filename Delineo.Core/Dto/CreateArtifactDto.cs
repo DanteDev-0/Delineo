@@ -13,6 +13,7 @@ namespace Delineo.Core.Dto
         public required byte[] PhotoBytes { get; init; }
         public string FileName { get; init; } = string.Empty;
         public bool IsFlatBase { get; init; } = true;
+        public double? FieldOfView { get; init; }
 
     }
 }

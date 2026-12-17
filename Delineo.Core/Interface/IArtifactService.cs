@@ -8,5 +8,6 @@ namespace Delineo.Core.Interface
         Task<ArtifactDto?> GetArtifactByIdAsync(int id , CancellationToken cancellationToken = default);
         Task<ArtifactDto> CreateArtifactAsync(CreateArtifactDto createArtifactDto , CancellationToken cancellationToken = default);
         Task DeleteArtifactAsync(int id, CancellationToken cancellationToken = default);
+        Task<FrameValidationResultDto> ValidateFrameAsync(byte[] imageBytes, CancellationToken cancellationToken);
     }
 }

@@ -34,6 +34,10 @@ namespace Delineo.Service
             int scaleDenominator = CalculateScaleDenominator(vesselWidthMm, vesselHeightMm, maxDrawableWidthMm, maxDrawableHeightMm);
             double scale = 1.0 / scaleDenominator;
 
+            // vector-effect yerine çizgi kalınlığını ölçeğe göre dengele (A4'te net 0.35mm / 0.25mm)
+            double mainStrokeWidth = 0.35 / scale;
+            double axisStrokeWidth = 0.25 / scale;
+
             double centerX = A4WidthMm / 2.0;
             double drawingCenterY = (drawingTopMm + drawingBottomMm) / 2.0;
             double translateY = drawingCenterY - (vesselHeightMm * scale / 2.0) - (minY * scale);
@@ -52,10 +56,10 @@ namespace Delineo.Service
             // Seramik çizimi (A4 çizim alanının merkezine yerleştirilir)
             sb.AppendLine(FormattableString.Invariant(
                 $"  <g id=\"ceramic-profile\" transform=\"translate({centerX:F2}, {translateY:F2}) scale({scale:F4})\">"));
-            sb.AppendLine("    " + DrawRightHalf(profile.OuterHalfCurve));
+            sb.AppendLine("    " + DrawRightHalf(profile.OuterHalfCurve, mainStrokeWidth));
             sb.AppendLine("    " + DrawLeftHalf(profile.OuterHalfCurve, profile.InnerHalfCurve));
-            sb.AppendLine("    " + DrawAxis(minY, maxY));
-            sb.AppendLine("    " + DrawRimLine(profile.OuterHalfCurve));
+            sb.AppendLine("    " + DrawAxis(minY, maxY, axisStrokeWidth));
+            sb.AppendLine("    " + DrawRimLine(profile.OuterHalfCurve, mainStrokeWidth));
             sb.AppendLine("  </g>");
 
             sb.AppendLine(DrawScaleBar(scaleDenominator));
@@ -78,7 +82,7 @@ namespace Delineo.Service
             return standardScales[^1];
         }
 
-        private static string DrawRightHalf(IReadOnlyList<Point2D> outerCurve)
+        private static string DrawRightHalf(IReadOnlyList<Point2D> outerCurve, double strokeWidth)
         {
             var sb = new StringBuilder();
             sb.Append(FormattableString.Invariant($"M {outerCurve[0].X:F2},{outerCurve[0].Y:F2}"));
@@ -89,7 +93,8 @@ namespace Delineo.Service
             if (outerCurve[^1].X > 0)
                 sb.Append(FormattableString.Invariant($" L 0.00,{outerCurve[^1].Y:F2}"));
 
-            return $"<path d=\"{sb}\" fill=\"none\" stroke=\"black\" stroke-width=\"0.35\" vector-effect=\"non-scaling-stroke\" />";
+            return FormattableString.Invariant(
+                $"<path d=\"{sb}\" fill=\"none\" stroke=\"black\" stroke-width=\"{strokeWidth:F2}\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
         }
 
         private static string DrawLeftHalf(IReadOnlyList<Point2D> outerCurve, IReadOnlyList<Point2D> innerCurve)
@@ -103,15 +108,22 @@ namespace Delineo.Service
             if (outerCurve[^1].X > 0)
                 sb.Append(FormattableString.Invariant($" L 0.00,{outerCurve[^1].Y:F2}"));
 
-            for (var i = innerCurve.Count - 1; i >= 0; i--)
-                sb.Append(FormattableString.Invariant($" L {-innerCurve[i].X:F2},{innerCurve[i].Y:F2}"));
-
-            if (innerCurve.Count > 0 && innerCurve[0].Y > outerCurve[0].Y + 0.5)
+            if (innerCurve is { Count: > 0 })
             {
-                double rimY = outerCurve[0].Y;
-                double midX = (innerCurve[0].X + outerCurve[0].X) / 2.0;
-                sb.Append(FormattableString.Invariant(
-                    $" Q {-midX:F2},{rimY:F2} {-outerCurve[0].X:F2},{rimY:F2} Z"));
+                for (var i = innerCurve.Count - 1; i >= 0; i--)
+                    sb.Append(FormattableString.Invariant($" L {-innerCurve[i].X:F2},{innerCurve[i].Y:F2}"));
+
+                if (innerCurve[0].Y > outerCurve[0].Y + 0.5)
+                {
+                    double rimY = outerCurve[0].Y;
+                    double midX = (innerCurve[0].X + outerCurve[0].X) / 2.0;
+                    sb.Append(FormattableString.Invariant(
+                        $" Q {-midX:F2},{rimY:F2} {-outerCurve[0].X:F2},{rimY:F2} Z"));
+                }
+                else
+                {
+                    sb.Append(" Z");
+                }
             }
             else
             {
@@ -121,23 +133,23 @@ namespace Delineo.Service
             return $"<path d=\"{sb}\" fill=\"black\" stroke=\"none\" />";
         }
 
-        private static string DrawAxis(double minY, double maxY) =>
+        private static string DrawAxis(double minY, double maxY, double strokeWidth) =>
             FormattableString.Invariant(
-                $"<line x1=\"0.00\" y1=\"{minY:F2}\" x2=\"0.00\" y2=\"{maxY:F2}\" stroke=\"black\" stroke-width=\"0.25\" vector-effect=\"non-scaling-stroke\" />");
+                $"<line x1=\"0.00\" y1=\"{minY:F2}\" x2=\"0.00\" y2=\"{maxY:F2}\" stroke=\"black\" stroke-width=\"{strokeWidth:F2}\" />");
 
-        private static string DrawRimLine(IReadOnlyList<Point2D> outerCurve)
+        private static string DrawRimLine(IReadOnlyList<Point2D> outerCurve, double strokeWidth)
         {
             double halfWidth = outerCurve[0].X;
             double heightY = outerCurve[0].Y;
 
             return FormattableString.Invariant(
-                $"<line x1=\"{-halfWidth:F2}\" y1=\"{heightY:F2}\" x2=\"{halfWidth:F2}\" y2=\"{heightY:F2}\" stroke=\"black\" stroke-width=\"0.35\" vector-effect=\"non-scaling-stroke\" />");
+                $"<line x1=\"{-halfWidth:F2}\" y1=\"{heightY:F2}\" x2=\"{halfWidth:F2}\" y2=\"{heightY:F2}\" stroke=\"black\" stroke-width=\"{strokeWidth:F2}\" />");
         }
 
         private static string DrawScaleBar(int scaleStick)
         {
             const int segmentCount = 5;
-            const double segmentWidthMm = 10.0; 
+            const double segmentWidthMm = 10.0;
             const double barHeightMm = 3.0;
             const double barY = 225.0;
 
