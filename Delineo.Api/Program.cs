@@ -40,11 +40,11 @@ if (!app.Environment.IsDevelopment())
 
 
 
+app.UseCors(ServiceExtension.CorsPolicyName);
+app.UseRateLimiter();
 app.UseStaticFiles();
 
 app.UseAuthorization();
-app.UseCors(ServiceExtension.CorsPolicyName);
-app.UseRateLimiter();
 app.MapControllers();
 
 //GenerateValidTestImage();

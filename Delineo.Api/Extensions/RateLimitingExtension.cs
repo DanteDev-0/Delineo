@@ -4,16 +4,11 @@ using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace Delineo.Api.Extensions
 {
     public static class RateLimitingExtension
     {
-        public const string UploadPolicy = "upload";
-        public const string FramePolicy = "frame";
-        public const string ReadPolicy = "read";
-
         /// <summary>
         /// Gercek istemci IP'sini Cloudflare'in CF-Connecting-IP basligindan alir.
         /// Baslik yalnizca guvenilen aglardan (Cloudflare + loopback) gelen isteklerde dikkate alinir,
@@ -48,55 +43,36 @@ namespace Delineo.Api.Extensions
         public static void ConfigureRateLimiting(this IServiceCollection services, IConfiguration configuration)
         {
             var section = configuration.GetSection("RateLimiting");
-            var upload = section.GetSection("Upload");
-            var frame = section.GetSection("Frame");
-            var read = section.GetSection("Read");
-            var global = section.GetSection("Global");
 
             services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-                // Sunucu genelinde: IP basina toplam tavan + agir yukleme isteklerinde es zamanlilik siniri
+                // Tum istekler icin IP basina tek limit + agir yukleme isteklerinde sunucu geneli es zamanlilik siniri
                 options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
                     PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-                        RateLimitPartition.GetFixedWindowLimiter(GetClientKey(ctx), _ => FixedWindow(global, 300))),
+                        RateLimitPartition.GetFixedWindowLimiter(GetClientKey(ctx), _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = section.GetValue("PermitLimit", 300),
+                            Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
+                            QueueLimit = 0
+                        })),
                     PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-                        GetPolicyName(ctx) == UploadPolicy
-                            ? RateLimitPartition.GetConcurrencyLimiter(UploadPolicy, _ => new ConcurrencyLimiterOptions
+                        IsUpload(ctx.Request)
+                            ? RateLimitPartition.GetConcurrencyLimiter("upload", _ => new ConcurrencyLimiterOptions
                             {
-                                PermitLimit = upload.GetValue("MaxConcurrent", 4),
+                                PermitLimit = section.GetValue("MaxConcurrentUploads", 4),
                                 QueueLimit = 0
                             })
                             : RateLimitPartition.GetNoLimiter(string.Empty)));
-
-                options.AddPolicy(UploadPolicy, ctx =>
-                    RateLimitPartition.GetFixedWindowLimiter(GetClientKey(ctx), _ => FixedWindow(upload, 10)));
-
-                options.AddPolicy(FramePolicy, ctx =>
-                    RateLimitPartition.GetSlidingWindowLimiter(GetClientKey(ctx), _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = frame.GetValue("PermitLimit", 60),
-                        Window = TimeSpan.FromSeconds(frame.GetValue("WindowSeconds", 60)),
-                        SegmentsPerWindow = frame.GetValue("SegmentsPerWindow", 6),
-                        QueueLimit = 0
-                    }));
-
-                options.AddPolicy(ReadPolicy, ctx =>
-                    RateLimitPartition.GetFixedWindowLimiter(GetClientKey(ctx), _ => FixedWindow(read, 120)));
 
                 options.OnRejected = async (context, cancellationToken) =>
                 {
                     var response = context.HttpContext.Response;
 
-                    // Sabit pencere RetryAfter bilgisini verir; kayan pencere ve es zamanlilik limitleyicileri vermez.
-                    // Kayan pencerede izinler bir sonraki segmentte acilir; yuklemede kisa bir bekleme yeterli.
+                    // Es zamanlilik limitleyicisi RetryAfter bilgisi vermez; kisa bir bekleme yeterli
                     if (!context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                    {
-                        retryAfter = GetPolicyName(context.HttpContext) == FramePolicy
-                            ? TimeSpan.FromSeconds((double)frame.GetValue("WindowSeconds", 60) / frame.GetValue("SegmentsPerWindow", 6))
-                            : TimeSpan.FromSeconds(5);
-                    }
+                        retryAfter = TimeSpan.FromSeconds(5);
 
                     response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
 
@@ -112,15 +88,9 @@ namespace Delineo.Api.Extensions
             });
         }
 
-        private static FixedWindowRateLimiterOptions FixedWindow(IConfigurationSection section, int defaultLimit) => new()
-        {
-            PermitLimit = section.GetValue("PermitLimit", defaultLimit),
-            Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
-            QueueLimit = 0
-        };
-
-        private static string? GetPolicyName(HttpContext ctx) =>
-            ctx.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        private static bool IsUpload(HttpRequest request) =>
+            HttpMethods.IsPost(request.Method) &&
+            request.Path.Value?.TrimEnd('/').Equals("/api/artifact", StringComparison.OrdinalIgnoreCase) == true;
 
         /// <summary>
         /// IPv6 istemcileri /64 blogu ile gruplanir; tek bir hat genelde koca bir /64 alir

@@ -5,7 +5,7 @@ Accept: application/json
 
 ###
 
-# Rate limiting: "read" politikası dakikada 120 istek. Limit aşılınca 429 + Retry-After döner.
+# Rate limiting: IP başına tüm endpointler için toplam dakikada 300 istek. Limit aşılınca 429 + Retry-After döner.
 # Aynı isteği art arda gönderip yanıt başlıklarını kontrol edin.
 GET {{Delineo.Api_HostAddress}}/api/artifact/1
 Accept: application/json

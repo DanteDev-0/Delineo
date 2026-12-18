@@ -14,11 +14,11 @@ public sealed class RateLimitingTests
     // TestServer'da baglanti IP'si yok; bu baslik ile "Cloudflare'den mi, disaridan mi geldi" senaryosu kurulur
     private const string TestRemoteIpHeader = "X-Test-Remote-IP";
 
-    private static WebApplicationFactory<Program> CreateFactory(int framePermitLimit) =>
+    private static WebApplicationFactory<Program> CreateFactory(int permitLimit) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
-            builder.UseSetting("RateLimiting:Frame:PermitLimit", framePermitLimit.ToString());
+            builder.UseSetting("RateLimiting:PermitLimit", permitLimit.ToString());
             builder.ConfigureServices(services =>
                 services.AddSingleton<IStartupFilter, FakeRemoteIpStartupFilter>());
         });
@@ -33,9 +33,9 @@ public sealed class RateLimitingTests
     }
 
     [Fact]
-    public async Task FramePolicy_OverLimit_Returns429WithRetryAfter()
+    public async Task GlobalLimit_OverLimit_Returns429WithRetryAfter()
     {
-        using var factory = CreateFactory(framePermitLimit: 3);
+        using var factory = CreateFactory(permitLimit: 3);
         using var client = factory.CreateClient();
 
         for (var i = 0; i < 3; i++)
@@ -51,10 +51,34 @@ public sealed class RateLimitingTests
         Assert.Contains("Çok fazla istek", await rejected.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("GET", "/api/artifact")]
+    [InlineData("GET", "/api/artifact/1")]
+    [InlineData("GET", "/api/artifact/1/svg")]
+    [InlineData("POST", "/api/artifact")]
+    [InlineData("GET", "/olmayan-dosya.png")]
+    public async Task GlobalLimit_IsSharedAcrossAllPaths(string method, string url)
+    {
+        using var factory = CreateFactory(permitLimit: 2);
+        using var client = factory.CreateClient();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var ok = await client.SendAsync(FrameRequest("198.51.100.20"));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, ok.StatusCode);
+        }
+
+        var request = new HttpRequestMessage(new HttpMethod(method), url);
+        request.Headers.Add(TestRemoteIpHeader, "198.51.100.20");
+        var rejected = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+    }
+
     [Fact]
     public async Task CloudflareHeader_FromCloudflareNetwork_IsUsedAsClientIp()
     {
-        using var factory = CreateFactory(framePermitLimit: 2);
+        using var factory = CreateFactory(permitLimit: 2);
         using var client = factory.CreateClient();
         const string cloudflareEdge = "172.64.0.1";
 
@@ -72,7 +96,7 @@ public sealed class RateLimitingTests
     [Fact]
     public async Task CloudflareHeader_FromUntrustedNetwork_IsIgnored()
     {
-        using var factory = CreateFactory(framePermitLimit: 2);
+        using var factory = CreateFactory(permitLimit: 2);
         using var client = factory.CreateClient();
         const string attacker = "198.51.100.66";
 

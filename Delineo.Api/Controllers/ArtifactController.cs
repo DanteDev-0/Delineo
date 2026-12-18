@@ -1,9 +1,7 @@
 ﻿using Delineo.Api.ApiRequestModel;
 using Delineo.Core.Dto;
 using Delineo.Core.Interface;
-using Delineo.Api.Extensions;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace Delineo.Api.Controllers
 {
@@ -14,7 +12,6 @@ namespace Delineo.Api.Controllers
         private readonly IServiceManager _serviceManager = serviceManager;
         
         [HttpPost]
-        [EnableRateLimiting(RateLimitingExtension.UploadPolicy)]
         [RequestSizeLimit(22 * 1024 * 1024)]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> CreateArtifact([FromForm] CreateArtifactRequest request, CancellationToken cancellationToken)
@@ -41,7 +38,6 @@ namespace Delineo.Api.Controllers
         }
 
         [HttpGet("{id:int}")]
-        [EnableRateLimiting(RateLimitingExtension.ReadPolicy)]
         public async Task<IActionResult> GetArtifactById(int id, CancellationToken cancellationToken)
         {
             var artifact = await _serviceManager.ArtifactService.GetArtifactByIdAsync(id, cancellationToken);
@@ -52,7 +48,6 @@ namespace Delineo.Api.Controllers
         }
 
         [HttpGet("{id}/svg")]
-        [EnableRateLimiting(RateLimitingExtension.ReadPolicy)]
         public async Task<IActionResult> GetArtifactSvg(int id, CancellationToken cancellationToken)
         {
             var artifact = await _serviceManager.ArtifactService.GetArtifactByIdAsync(id, cancellationToken);
@@ -62,7 +57,6 @@ namespace Delineo.Api.Controllers
         }
         
         [HttpGet]
-        [EnableRateLimiting(RateLimitingExtension.ReadPolicy)]
         public async Task<IActionResult> GetAllArtifacts(CancellationToken cancellationToken)
         {
             var artifactList = await _serviceManager.ArtifactService.GetAllArtifactsAsync(cancellationToken);
@@ -70,7 +64,6 @@ namespace Delineo.Api.Controllers
         }
 
         [HttpPost("validate-frame")]
-        [EnableRateLimiting(RateLimitingExtension.FramePolicy)]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> ValidateFrame(IFormFile photo, CancellationToken cancellationToken)
         {
