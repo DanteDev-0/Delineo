@@ -16,10 +16,14 @@ builder.Services.ConfigureSqlContext(builder.Configuration);
 builder.Services.ConfigureRepositoryManager();
 builder.Services.ConfigureServiceManager();
 builder.Services.ConfigureCors();
+builder.Services.ConfigureForwardedHeaders(builder.Configuration);
+builder.Services.ConfigureRateLimiting(builder.Configuration);
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -36,10 +40,11 @@ if (!app.Environment.IsDevelopment())
 
 
 
+app.UseCors(ServiceExtension.CorsPolicyName);
+app.UseRateLimiter();
 app.UseStaticFiles();
 
 app.UseAuthorization();
-app.UseCors(ServiceExtension.CorsPolicyName);
 app.MapControllers();
 
 //GenerateValidTestImage();
@@ -100,3 +105,6 @@ app.Run();
 //    var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
 //    Cv2.ImWrite(Path.Combine(desktopPath, "test_aruco_side.png"), canvas);
 //}
+
+// WebApplicationFactory ile entegrasyon testleri icin
+public partial class Program { }
